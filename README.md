@@ -1,14 +1,17 @@
 # Repaso de Ingeniería de Software
 
-Este documento es el repaso que le armo a alguien que entra a un equipo donde el código ya existe y hay que sostenerlo. Los temas están en el orden en que se necesitan: SOLID y Clean Architecture definen qué depende de qué; los tests se vuelven baratos cuando la lógica está separada de la base y de HTTP; los hooks y el pipeline corren esos tests antes de que el bug llegue a prod; y la observabilidad es lo que te queda cuando el problema pasa en producción, donde los tests no llegan.
+Este repo es un repaso de los conceptos de ingeniería de software que creo que un developer debería tener como base fundamental para trabajar en un equipo de software moderno.
 
-El ejemplo es un checkout chico en TypeScript, aplicar un cupón a una orden, y todo lo que se explica está en el código de este repo. Al final hay secretos, Docker y despliegue, que es lo que hace falta para que lo anterior funcione fuera de tu máquina.
+El ejemplo es un caso chico y completo, aplicar un cupón a una orden, y sobre eso se van cubriendo arquitectura, testing, CI y Docker.
 
-## Arquitectura + IA
+También se cubren tópicos como secret management, deployments y observability.
 
-De esto hablo en [Clase 19 - Arquitectura + IA](https://www.youtube.com/watch?v=RltjVf7PaPA).
+## Recursos para Fundamentos + Arquitectura + IA
 
-[SOLID principles around you](https://trekhleb.medium.com/solid-principles-around-you-6db2f0e12139) - repasito de SOLID que a mí siempre me sirvió para reforzar el contenido.
+Varios de estos tópicos los cubro en [Clase 19 - Arquitectura + IA](https://www.youtube.com/watch?v=RltjVf7PaPA).
+
+Para SOLID, 
+[SOLID principles around you](https://trekhleb.medium.com/solid-principles-around-you-6db2f0e12139) - a mí siempre me sirvió para reforzar el contenido.
 
 [The Clean Architecture](https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html) - un par de cosas:
 
@@ -25,12 +28,12 @@ Las flechas apuntan para adentro: la capa de afuera conoce a la de adentro, la d
 
 ### Nombres que uso yo vs los de la imagen
 
-La imagen usa el vocabulario de Uncle Bob. Los equivalentes, para que se entienda:
+La imagen de ejemplo usa el vocabulario de Uncle Bob. Los nombres son lo de menos: lo que importa es que se cumplan las reglas, que las dependencias apunten para adentro y que la lógica no dependa del framework ni de la base. Los equivalentes en este repo, para que se entienda:
 
 - **Entities** -> entidades. `Order` y `Coupon`, en `src/domain/`.
 - **Use Case Input Port** + **Use Case Interactor** -> `IApplyCouponUseCase` es el puerto de entrada (la interfaz) y `ApplyCouponUseCase` es el interactor (la clase que la implementa, en `ApplyCoupon.UseCase.ts`).
 - **Gateways** -> `Repository`. `OrderRepository` y `CouponRepository`. Repository es el nombre que se usa cuando el gateway accede a datos; si el gateway le pega a Stripe, se llama `PaymentGateway` y no `PaymentRepository`.
-- **Presenters** -> `Mapper`. `ApplyCouponHttpMapper` es un mapper que hace de presenter: traduce la salida del caso de uso a algo que la capa de afuera entiende. Pero mapper es un término más amplio, los repositorios también tienen: `MySQLOrder.Mapper.ts` traduce filas de MySQL a `Order` adentro del repositorio, y el de cupón ni lo necesita, mapea una sola fila de cinco campos en el repo mismo. Los dos traducen entre dos representaciones y a los dos los testea la capa de integración, lo que cambia es qué hay de cada lado.
+- **Presenters** -> `Mapper`. En la imagen el interactor le pasa el resultado al presenter. Acá no: el caso de uso devuelve un `ApplyCouponOutputDTO` y el controller usa `ApplyCouponHttpMapper` para convertirlo en status y body. Mapper, además, es más amplio que presenter: `MySQLOrder.Mapper.ts` traduce filas de MySQL a `Order` adentro del repositorio, y el de cupón ni lo necesita, mapea una sola fila en el repo mismo.
 - **Frameworks & Drivers** -> la base y el server. `MySQLOrderRepository` y `MySQLCouponRepository` son las clases que hablan con MySQL, y `Express.App.ts` es el server HTTP.
 
 Y el repo no separa la capa verde de la azul: las dos viven en `src/infrastructure/`. El controller y los mappers son adaptadores (verde), los `MySQL*Repository` son driver (azul). Si esto crece (por ejemplo, varios métodos de persistencia o varios métodos de presentación, no sólo HTTP sino también CLI), lo normal es partirlo en `adapters/` y `drivers/`.
@@ -68,7 +71,7 @@ constructor(
 
 La implementación concreta vive en `src/infrastructure/persistence/`, en `MySQLCouponRepository`. Ahí sí se sabe que el descuento viene en una columna `percent_off`, que `expires_at` hay que convertirlo a `Date` y que `min_subtotal` puede venir `null`. Ese archivo traduce fila de MySQL -> `Coupon`, y eso es justo el trabajo que el caso de uso no tiene por qué conocer.
 
-Un detalle lindo de cómo está armado: cuando el cupón no existe, el caso de uso devuelve `status: "INVALID_COUPON"`. No devuelve 404, no devuelve un string con el mensaje de error. Que un cupón inválido sea 400 lo decide el mapper, del lado de HTTP.
+Un detalle lindo de cómo está armado: cuando el cupón no existe, el caso de uso devuelve `status: "INVALID_COUPON"`. Devuelve `status: "INVALID_COUPON"`, y que eso salga como 400 lo decide el mapper, del lado de HTTP.
 
 ### Presenters
 
@@ -101,11 +104,11 @@ class ApplyCouponUseCase implements IApplyCouponUseCase {
 }
 ```
 
-(snippet ilustrativo: así se vería con presentador inyectado, en el repo la salida está resuelta como te cuento abajo)
+(así se vería con el presentador inyectado; en este repo la salida se resuelve devolviendo un DTO)
 
 `IApplyCouponPresenter` es una interfaz en la capa de aplicación, con un solo método, `present(salida: ApplyCouponOutputDTO): void`. El `ApplyCouponJSONPresenter` es una clase de infraestructura que la implementa, y fuera del composition root nadie la nombra. Igual que con el repositorio: la interfaz vive en la capa de aplicación, la implementación en infraestructura.
 
-En este repo la salida está resuelta de otra forma, igual de válida: el caso de uso devuelve un `ApplyCouponOutputDTO` y quien decide el status HTTP y los nombres de los campos es `ApplyCouponHttpMapper`, que vive en `src/infrastructure/http/`. Es la misma inversión por otro camino (el caso de uso no conoce HTTP ni JSON), sólo que en vez de inyectarle un presentador devuelve un DTO para que otro lo presente. Con un solo consumidor, el DTO alcanza y tiene menos ceremonia; con dos o tres formatos de salida distintos, el presentador inyectado se paga solo.
+En este repo la salida está resuelta de otra forma, igual de válida: el caso de uso devuelve un `ApplyCouponOutputDTO` y el controller le pide a `ApplyCouponHttpMapper` el status y el body. El caso de uso no conoce HTTP ni JSON, y el mapper vive en infraestructura. Con un solo consumidor, el DTO alcanza y tiene menos ceremonia; con dos o tres formatos de salida distintos, el presentador inyectado se paga solo.
 
 ### El composition root
 
@@ -181,20 +184,20 @@ Para local: user secrets de Visual Studio (`dotnet user-secrets`), que guarda el
 
 Para staging y prod: Azure Key Vault. La app se autentica con managed identity (la identidad del App Service o del container), no con otro secreto para leer los secretos. Si no, volvés al mismo problema, sólo que un nivel más arriba: dónde guardás la credencial que abre el vault. En App Service eso se configura con referencias `@Microsoft.KeyVault(...)` en la configuración de la app; en un container, con el SDK de Key Vault o variables inyectadas al arrancar.
 
-Dos cosas que se olvidan seguido: la imagen de Docker no lleva secretos adentro, porque cualquiera que tenga la imagen los lee; y el pipeline tampoco los imprime, para eso están los secretos de GitHub Actions o los variable groups de Azure DevOps.
+IMPORTANTE: cuando creamos una imagen de Docker hay que fijarse que no le hayan quedado secretos guardados como parte de las instrucciones de build, y que en el CI/CD pipeline tampoco queden expuestos en los logs.
 
 ## Shift-left
 
 Shift-left es mover los chequeos lo más cerca posible de donde escribís el código. Un bug que aparece en prod cuesta más que el que aparece al commitear, y bastante más que el que te marca el editor.
 
-La escalera en este repo:
+En este repo los chequeos están en este orden:
 
 1. `npm run typecheck` y los tests, mientras escribís.
 2. El hook de pre-commit, que corre typecheck, tests y regenera el spec. Si algo falla, el commit no se crea.
 3. El CI en cada push, con los mismos comandos.
 4. Staging y prod, con el E2E y las alertas.
 
-Cómo funciona el hook: git ejecuta `.githooks/pre-commit` antes de crear el commit y aborta si el script sale con error. Que use esa carpeta y no `.git/hooks` lo decide `git config core.hooksPath .githooks`, que corre `npm run hooks`: lo hacés una vez al clonar. El hook se lo puede saltear cualquiera con `git commit --no-verify`, por eso el CI corre lo mismo; el CI no se saltea.
+Cómo funciona el hook: git ejecuta `.githooks/pre-commit` antes de crear el commit y aborta si el script sale con error. Que use esa carpeta y no `.git/hooks` lo decide `git config core.hooksPath .githooks`, que corre `npm run hooks`: lo hacés una vez al clonar. El hook se lo puede saltear cualquiera con `git commit --no-verify`, así que el CI corre lo mismo.
 
 Dos ejemplos concretos de acá: el mapeo de `code` a `couponCode` tiene su test de integración, así que si lo rompés falla en tu máquina y no en el checkout de un usuario. Y si cambiás un schema de zod y no regenerás el spec, el hook te frena el commit.
 
@@ -226,9 +229,9 @@ Sobre logs, [Logging Sucks](https://loggingsucks.com/) explica bien el concepto 
 
 Acá está implementado con eso. `WideEvent.Middleware.ts` arranca el evento al entrar, el controller le agrega la orden y el cupón, `InstrumentedMySQL.Client.ts` suma cuántas queries fueron y cuánto tardaron, y cuando la respuesta termina se escribe una línea en `logs/observability.ndjson`. El `x-request-id` va en la respuesta, así que buscas ese id y tenés la transacción entera.
 
-Y las alertas, que avisan cuando alguno de esos números se sale de rango: no querés un dashboard que nadie mira, querés que suene el teléfono cuando la tasa de errores del checkout pasa el 5% durante cinco minutos.
+Y las alertas, que avisan cuando alguno de esos números se sale de rango: que suene el teléfono si la tasa de errores del checkout pasa el 5% durante cinco minutos.
 
-La observabilidad va con el ciclo de DevOps, no después: si no instrumentaste desde el principio, en prod no vas a tener qué mirar. Y el pipeline no te cubre: un deploy verde con la app devolviendo 500 también es posible, por eso existen el health check y el E2E post-deploy. El ciclo completo y la parte de DevOps la di en [Clase especial de SDLC & DevOps](https://www.youtube.com/watch?v=kk2AWpKYoT8).
+La observabilidad va con el ciclo de DevOps: si no instrumentaste desde el principio, en prod no vas a tener qué mirar. Y el pipeline no te cubre: un deploy verde con la app devolviendo 500 también es posible, por eso existen el health check y el E2E post-deploy. El ciclo completo y la parte de DevOps la di en [Clase especial de SDLC & DevOps](https://www.youtube.com/watch?v=kk2AWpKYoT8).
 
 ## APIs RESTful y el modelo de madurez de Richardson
 
@@ -239,6 +242,6 @@ El [Richardson Maturity Model](https://martinfowler.com/articles/richardsonMatur
 - **Nivel 2. Verbos y códigos.** GET para leer, POST o PUT para modificar, DELETE para borrar, y el status code dice qué pasó: 201 con `Location` cuando creaste algo, 409 cuando otro lo modificó primero. El GET importa porque es seguro: no cambia nada, se puede repetir y cachear.
 - **Nivel 3. Hypermedia.** La respuesta trae links con lo que podés hacer después (`cancel`, `addTest`), así el cliente no arma URLs a mano y el server puede cambiar su esquema sin romper a nadie. Es lo que se conoce como HATEOAS.
 
-Sobre "RESTful": el modelo no es un examen que se aprueba. Fowler aclara que no es una definición de niveles de REST y que Fielding considera el nivel 3 como condición para llamarla REST. En la práctica, lo que más vas a ver son APIs de nivel 2, y para integrar sistemas muchas veces alcanza.
+Sobre "RESTful": Fowler aclara que el modelo no es una definición de niveles de REST y que Fielding considera el nivel 3 como condición para llamarla REST. En la práctica, lo que más vas a ver son APIs de nivel 2, y para integrar sistemas muchas veces alcanza.
 
 En este repo las rutas son recursos, y la API llega al nivel 3. `GET /orders/o-1` devuelve la orden con sus totales y un bloque `_links`: `self` siempre, y `applyCoupon` cuando la orden está pendiente. `POST /orders/o-1/coupon` con `{"code": "LAUNCH10"}` aplica el cupón y devuelve los totales con el link de vuelta a la orden. El cliente lee `applyCoupon` del GET en vez de armar la URL a mano, y si mañana esa ruta cambia, no se entera.
