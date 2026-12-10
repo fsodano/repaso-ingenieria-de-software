@@ -1,13 +1,13 @@
-import { CouponRepository } from "../../src/application/ports/coupon.repository";
-import { OrderRepository } from "../../src/application/ports/order.repository";
-import { Coupon } from "../../src/domain/coupon";
-import { Order } from "../../src/domain/order";
+import { ICouponRepository } from "../../src/application/ports/ICoupon.Repository";
+import { IOrderRepository } from "../../src/application/ports/IOrder.Repository";
+import { Coupon } from "../../src/domain/Coupon";
+import { Order } from "../../src/domain/Order";
 
 /**
  * Dobles de prueba en memoria: implementan los mismos puertos que MySQL
  * pero guardan en un Map. El caso de uso no nota la diferencia.
  */
-export class InMemoryOrderRepository implements OrderRepository {
+export class InMemoryOrderRepository implements IOrderRepository {
   private readonly orders = new Map<string, Order>();
 
   constructor(seed: Order[] = []) {
@@ -25,7 +25,7 @@ export class InMemoryOrderRepository implements OrderRepository {
   }
 }
 
-export class InMemoryCouponRepository implements CouponRepository {
+export class InMemoryCouponRepository implements ICouponRepository {
   private readonly coupons = new Map<string, Coupon>();
 
   constructor(seed: Coupon[] = []) {

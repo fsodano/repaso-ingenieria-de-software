@@ -1,0 +1,355 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Checkout API",
+    "version": "1.0.0",
+    "description": "Ejemplo de Clean Architecture: órdenes y cupones con links en las respuestas."
+  },
+  "components": {
+    "schemas": {
+      "Order": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "PAID",
+              "CANCELLED"
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "subtotal": {
+            "type": "number"
+          },
+          "discountAmount": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "appliedCouponCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderItem"
+            }
+          },
+          "_links": {
+            "$ref": "#/components/schemas/OrderLinks"
+          }
+        },
+        "required": [
+          "orderId",
+          "status",
+          "currency",
+          "subtotal",
+          "discountAmount",
+          "total",
+          "appliedCouponCode",
+          "items",
+          "_links"
+        ]
+      },
+      "OrderItem": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "type": "number"
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "lineTotal": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "productId",
+          "productName",
+          "unitPrice",
+          "quantity",
+          "lineTotal"
+        ]
+      },
+      "OrderLinks": {
+        "type": "object",
+        "properties": {
+          "self": {
+            "$ref": "#/components/schemas/Link"
+          },
+          "applyCoupon": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Link"
+              },
+              {
+                "description": "Sólo aparece si la orden está pendiente de pago."
+              }
+            ]
+          }
+        },
+        "required": [
+          "self"
+        ]
+      },
+      "Link": {
+        "type": "object",
+        "properties": {
+          "href": {
+            "type": "string",
+            "description": "Ruta relativa del recurso."
+          }
+        },
+        "required": [
+          "href"
+        ]
+      },
+      "OrderNotFound": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "orderId",
+          "message"
+        ]
+      },
+      "CouponApplied": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "originalTotal": {
+            "type": "number"
+          },
+          "finalTotal": {
+            "type": "number"
+          },
+          "appliedCode": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "_links": {
+            "$ref": "#/components/schemas/ApplyCouponLinks"
+          }
+        },
+        "required": [
+          "orderId",
+          "originalTotal",
+          "finalTotal",
+          "appliedCode",
+          "message",
+          "_links"
+        ]
+      },
+      "ApplyCouponLinks": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "$ref": "#/components/schemas/Link"
+          }
+        },
+        "required": [
+          "order"
+        ]
+      },
+      "CouponRejected": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "originalTotal": {
+            "type": "number"
+          },
+          "finalTotal": {
+            "type": "number"
+          },
+          "message": {
+            "type": "string"
+          },
+          "_links": {
+            "$ref": "#/components/schemas/ApplyCouponLinks"
+          }
+        },
+        "required": [
+          "orderId",
+          "originalTotal",
+          "finalTotal",
+          "message",
+          "_links"
+        ]
+      },
+      "BadRequest": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ]
+      },
+      "ApplyCouponRequest": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Código del cupón a aplicar."
+          }
+        },
+        "required": [
+          "code"
+        ]
+      }
+    },
+    "parameters": {}
+  },
+  "paths": {
+    "/orders/{orderId}": {
+      "get": {
+        "summary": "Obtiene una orden con sus totales",
+        "description": "Devuelve la orden con los links a lo que se puede hacer después. Si la orden está pendiente, incluye el link para aplicarle un cupón.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Identificador de la orden."
+            },
+            "required": true,
+            "description": "Identificador de la orden.",
+            "name": "orderId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Orden encontrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La orden no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderNotFound"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orders/{orderId}/coupon": {
+      "post": {
+        "summary": "Aplica un cupón a una orden pendiente",
+        "description": "Crea la aplicación del cupón sobre la orden. Si el cupón no existe, venció o no alcanza el mínimo, devuelve 400 con la orden intacta.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Identificador de la orden."
+            },
+            "required": true,
+            "description": "Identificador de la orden.",
+            "name": "orderId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyCouponRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cupón aplicado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouponApplied"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Cupón inválido, vencido o no aplicable a esta orden, o body con otra forma.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/CouponRejected"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BadRequest"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La orden no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderNotFound"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "summary": "El contrato de esta API",
+        "responses": {
+          "200": {
+            "description": "Documento OpenAPI 3.1."
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {}
+}

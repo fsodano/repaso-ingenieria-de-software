@@ -1,17 +1,17 @@
-import { OrderRepository } from "../../application/ports/order.repository";
-import { Order } from "../../domain/order";
+import { IOrderRepository } from "../../application/ports/IOrder.Repository";
+import { Order } from "../../domain/Order";
 import {
   MySQLOrderItemRow,
   MySQLOrderMapper,
   MySQLOrderRow,
-} from "./mysql-order.mapper";
+} from "./MySQLOrder.Mapper";
 
 // Minimal DB client interface so this compiles cleanly without tying to a specific driver
 export interface MySQLClient {
   query<T>(sql: string, params?: unknown[]): Promise<T[]>;
 }
 
-export class MySQLOrderRepository implements OrderRepository {
+export class MySQLOrderRepository implements IOrderRepository {
   constructor(private readonly db: MySQLClient) {}
 
   async findById(id: string): Promise<Order | null> {
@@ -30,11 +30,11 @@ export class MySQLOrderRepository implements OrderRepository {
       [id],
     );
 
-    return MySQLOrderMapper.toDomain(orderRow, itemRows);
+    return MySQLOrderMapper.mapToDomain(orderRow, itemRows);
   }
 
   async save(order: Order): Promise<void> {
-    const row = MySQLOrderMapper.toOrderRow(order);
+    const row = MySQLOrderMapper.mapToOrderRow(order);
 
     await this.db.query(
       `UPDATE orders

@@ -1,6 +1,6 @@
-import { Order } from "../../domain/order";
+import { Order } from "../../domain/Order";
 
-export interface OrderRepository {
+export interface IOrderRepository {
   findById(id: string): Promise<Order | null>;
   save(order: Order): Promise<void>;
 }

@@ -1,12 +1,12 @@
-import { OrderRepository } from "../../ports/order.repository";
-import { CouponRepository } from "../../ports/coupon.repository";
-import { ApplyCouponInputDTO, ApplyCouponOutputDTO } from "./apply-coupon.dto";
-import { ApplyCouponUseCase } from "./apply-coupon.use-case";
+import { IOrderRepository } from "../../ports/IOrder.Repository";
+import { ICouponRepository } from "../../ports/ICoupon.Repository";
+import { ApplyCouponInputDTO, ApplyCouponOutputDTO } from "./ApplyCoupon.DTO";
+import { IApplyCouponUseCase } from "./IApplyCoupon.UseCase";
 
-export class ApplyCouponInteractor implements ApplyCouponUseCase {
+export class ApplyCouponUseCase implements IApplyCouponUseCase {
   constructor(
-    private readonly orderRepo: OrderRepository,
-    private readonly couponRepo: CouponRepository,
+    private readonly orderRepo: IOrderRepository,
+    private readonly couponRepo: ICouponRepository,
   ) {}
 
   async execute(input: ApplyCouponInputDTO): Promise<ApplyCouponOutputDTO> {

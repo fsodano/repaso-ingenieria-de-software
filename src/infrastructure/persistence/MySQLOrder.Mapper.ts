@@ -1,4 +1,4 @@
-import { Order, OrderItem, OrderStatus } from "../../domain/order";
+import { Order, OrderItem, OrderStatus } from "../../domain/Order";
 
 export interface MySQLOrderRow {
   id: string;
@@ -19,7 +19,7 @@ export interface MySQLOrderItemRow {
 }
 
 export class MySQLOrderMapper {
-  static toDomain(orderRow: MySQLOrderRow, itemRows: MySQLOrderItemRow[]): Order {
+  static mapToDomain(orderRow: MySQLOrderRow, itemRows: MySQLOrderItemRow[]): Order {
     const items = itemRows.map(
       (row) =>
         new OrderItem({
@@ -42,7 +42,7 @@ export class MySQLOrderMapper {
     });
   }
 
-  static toOrderRow(order: Order): MySQLOrderRow {
+  static mapToOrderRow(order: Order): MySQLOrderRow {
     return {
       id: order.id,
       customer_id: order.customerId,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { Order, OrderItem } from "../../src/domain/order";
+import { Order, OrderItem } from "../../src/domain/Order";
 
-function sampleItem(overrides: Partial<ConstructorParameters<typeof OrderItem>[0]> = {}) {
+function createSampleItem(overrides: Partial<ConstructorParameters<typeof OrderItem>[0]> = {}) {
   return new OrderItem({
     productId: "p-1",
     productName: "Teclado mecánico",
@@ -13,17 +13,17 @@ function sampleItem(overrides: Partial<ConstructorParameters<typeof OrderItem>[0
 
 describe("OrderItem", () => {
   it("calcula el total de la línea", () => {
-    expect(sampleItem().lineTotal).toBe(200);
+    expect(createSampleItem().lineTotal).toBe(200);
   });
 
   it("rechaza cantidades no positivas", () => {
-    expect(() => sampleItem({ quantity: 0 })).toThrow(
+    expect(() => createSampleItem({ quantity: 0 })).toThrow(
       "Order item quantity must be greater than zero.",
     );
   });
 
   it("rechaza precios negativos", () => {
-    expect(() => sampleItem({ unitPrice: -1 })).toThrow(
+    expect(() => createSampleItem({ unitPrice: -1 })).toThrow(
       "Order item unit price cannot be negative.",
     );
   });
@@ -34,7 +34,7 @@ describe("Order", () => {
     const order = Order.create({
       id: "o-1",
       customerId: "c-1",
-      items: [sampleItem()],
+      items: [createSampleItem()],
     });
 
     expect(order.status).toBe("PENDING");
@@ -53,7 +53,7 @@ describe("Order", () => {
     const order = Order.create({
       id: "o-1",
       customerId: "c-1",
-      items: [sampleItem({ unitPrice: 100, quantity: 2 })],
+      items: [createSampleItem({ unitPrice: 100, quantity: 2 })],
     });
 
     order.applyCoupon("LAUNCH10", 10);
@@ -68,7 +68,7 @@ describe("Order", () => {
     const order = Order.reconstitute({
       id: "o-1",
       customerId: "c-1",
-      items: [sampleItem()],
+      items: [createSampleItem()],
       status: "PAID",
       currency: "USD",
       appliedCouponCode: null,
@@ -85,7 +85,7 @@ describe("Order", () => {
     const order = Order.reconstitute({
       id: "o-1",
       customerId: "c-1",
-      items: [sampleItem({ unitPrice: 50, quantity: 1 })],
+      items: [createSampleItem({ unitPrice: 50, quantity: 1 })],
       status: "PENDING",
       currency: "USD",
       appliedCouponCode: "PROMO",
@@ -101,7 +101,7 @@ describe("Order", () => {
     const order = Order.reconstitute({
       id: "o-9",
       customerId: "c-1",
-      items: [sampleItem()],
+      items: [createSampleItem()],
       status: "PAID",
       currency: "ARS",
       appliedCouponCode: "LAUNCH10",

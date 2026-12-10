@@ -1,33 +1,32 @@
 import {
   ApplyCouponInputDTO,
   ApplyCouponOutputDTO,
-} from "../../application/use-cases/apply-coupon/apply-coupon.dto";
+} from "../../application/use-cases/apply-coupon/ApplyCoupon.DTO";
+import {
+  ApplyCouponAppliedBody,
+  ApplyCouponRejectedBody,
+  OrderNotFoundBody,
+} from "./Checkout.HttpSchema";
 
-export interface ApplyCouponHttpRequestDTO {
-  orderId: string;
-  coupon_code: string;
-}
-
-export interface ApplyCouponHttpResponseDTO {
-  httpStatus: number;
-  body: {
-    orderId: string;
-    message: string;
-    originalTotal?: number;
-    finalTotal?: number;
-    appliedCode?: string;
-  };
-}
+export type ApplyCouponHttpResponse =
+  | { httpStatus: 200; body: ApplyCouponAppliedBody }
+  | { httpStatus: 400; body: ApplyCouponRejectedBody }
+  | { httpStatus: 404; body: OrderNotFoundBody };
 
 export class ApplyCouponHttpMapper {
-  toInputDTO(req: ApplyCouponHttpRequestDTO): ApplyCouponInputDTO {
+  mapToInputDTO(orderId: string, body: { code: string }): ApplyCouponInputDTO {
     return {
-      orderId: req.orderId,
-      couponCode: req.coupon_code,
+      orderId,
+      couponCode: body.code,
     };
   }
 
-  toHttpResponseDTO(output: ApplyCouponOutputDTO): ApplyCouponHttpResponseDTO {
+  mapToHttpResponseDTO(
+    orderId: string,
+    output: ApplyCouponOutputDTO,
+  ): ApplyCouponHttpResponse {
+    const orderLink = { order: { href: `/orders/${orderId}` } };
+
     switch (output.status) {
       case "ORDER_NOT_FOUND":
         return {
@@ -46,6 +45,7 @@ export class ApplyCouponHttpMapper {
             originalTotal: output.originalTotal,
             finalTotal: output.finalTotal,
             message: `Coupon "${output.attemptedCode}" is invalid or not applicable.`,
+            _links: orderLink,
           },
         };
 
@@ -58,6 +58,7 @@ export class ApplyCouponHttpMapper {
             finalTotal: output.finalTotal,
             appliedCode: output.appliedCode,
             message: `Coupon ${output.appliedCode} applied.`,
+            _links: orderLink,
           },
         };
     }

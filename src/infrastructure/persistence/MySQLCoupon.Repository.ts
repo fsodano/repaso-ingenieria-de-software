@@ -1,6 +1,6 @@
-import { CouponRepository } from "../../application/ports/coupon.repository";
-import { Coupon } from "../../domain/coupon";
-import { MySQLClient } from "./mysql-order.repository";
+import { ICouponRepository } from "../../application/ports/ICoupon.Repository";
+import { Coupon } from "../../domain/Coupon";
+import { MySQLClient } from "./MySQLOrder.Repository";
 
 interface MySQLCouponRow {
   code: string;
@@ -10,7 +10,7 @@ interface MySQLCouponRow {
   min_subtotal: number | null;
 }
 
-export class MySQLCouponRepository implements CouponRepository {
+export class MySQLCouponRepository implements ICouponRepository {
   constructor(private readonly db: MySQLClient) {}
 
   async findByCode(code: string): Promise<Coupon | null> {
