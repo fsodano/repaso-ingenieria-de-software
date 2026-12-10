@@ -58,13 +58,13 @@ Las flechas apuntan para adentro: la capa de afuera conoce a la de adentro, la d
 
 ### Nombres que uso yo vs los de la imagen
 
-La imagen de ejemplo usa el vocabulario de Uncle Bob. Los nombres son lo de menos: lo que importa es que se cumplan las reglas, que las dependencias apunten para adentro y que la lógica no dependa del framework ni de la base. Los equivalentes en este repo, para que se entienda:
+La imagen de ejemplo usa el vocabulario de Uncle Bob. Los nombres son lo de menos: lo que importa es que se cumplan las reglas, que las dependencias apunten para adentro y que la lógica no dependa del framework ni de la base de datos. Los equivalentes en este repo, para que se entienda:
 
 - **Entities** -> entidades. `Order` y `Coupon`, en `src/domain/`.
 - **Use Case Input Port** + **Use Case Interactor** -> `IApplyCouponUseCase` es el puerto de entrada (la interfaz) y `ApplyCouponUseCase` es el interactor (la clase que la implementa, en `ApplyCoupon.UseCase.ts`).
 - **Gateways** (repositorios) -> `OrderRepository` y `CouponRepository`. Repository es el nombre que se usa cuando el gateway accede a datos; si el gateway le pega a Stripe, se llama `PaymentGateway` y no `PaymentRepository`.
 - **Presenters** -> `Mapper`. En la imagen el interactor le pasa el resultado al presenter. Acá no: el caso de uso devuelve un `ApplyCouponOutputDTO` y el controller usa `ApplyCouponHttpMapper` para convertirlo en status y body. Mapper, además, es más amplio que presenter: `MySQLOrder.Mapper.ts` traduce filas de MySQL a `Order` adentro del repositorio, y el de cupón ni lo necesita, mapea una sola fila en el repo mismo.
-- **Frameworks & Drivers** -> la base y el server. `MySQLOrderRepository` y `MySQLCouponRepository` son las clases que hablan con MySQL, y `Express.App.ts` es el server HTTP.
+- **Frameworks & Drivers** -> la base de datos y el server. `MySQLOrderRepository` y `MySQLCouponRepository` son las clases que hablan con MySQL, y `Express.App.ts` es el server HTTP.
 
 Y el repo no separa la capa verde de la azul: las dos viven en `src/infrastructure/`. El controller y los mappers son adaptadores (verde), los `MySQL*Repository` son driver (azul). Si esto crece (por ejemplo, varios métodos de persistencia o varios métodos de presentación, no sólo HTTP sino también CLI), lo normal es partirlo en `adapters/` y `drivers/`.
 
@@ -160,13 +160,13 @@ expect(res.body.message).toBe('Order "o-404" was not found.');
 
 (ese es el test real, está en `tests/infrastructure/Checkout.Api.test.ts` y corre con `npm test`; el server lo levantás con `npm run dev`)
 
-La diferencia con el unitario es qué dejás real. En el unitario del caso de uso, los repositorios son dobles en memoria, como los de `tests/support/InMemory.Repositories.ts`, y afuera no se toca nada. En el de integración, el controller, el mapper y el caso de uso son los mismos que corren en producción; lo único que no es real es la base.
+La diferencia con el unitario es qué dejás real. En el unitario del caso de uso, los repositorios son dobles en memoria, como los de `tests/support/InMemory.Repositories.ts`, y afuera no se toca nada. En el de integración, el controller, el mapper y el caso de uso son los mismos que corren en producción; lo único que no es real es la base de datos.
 
 El coverage sube rápido con pocos tests de integración, porque cada uno atraviesa controlador, mapper, caso de uso y entidades de una. Tres requests (404, 400, 200) te cubren el controlador entero y las tres ramas del mapper. Conseguir eso con unitarios te obliga a mockear el caso de uso, el mapper y el request, y ni así probás que el controlador le pase al caso de uso lo que el caso de uso espera.
 
-El SQL se prueba como consecuencia de lo anterior, no aparte: el test de integración le pega al controlador, el controlador llama al caso de uso, el caso de uso al repositorio y el repositorio a la base (acá al cliente en memoria, en un proyecto real a MySQL). No tenés que sentarte a decidir qué queries testear.
+El SQL se prueba como consecuencia de lo anterior, no aparte: el test de integración le pega al controlador, el controlador llama al caso de uso, el caso de uso al repositorio y el repositorio a la base de datos (acá al cliente en memoria, en un proyecto real a MySQL). No tenés que sentarte a decidir qué queries testear.
 
-La excepción es cuando no usás ORM y escribís las queries a mano en un dialecto específico de SQL, por performance por ejemplo. Ahí sí querés una base de verdad, tipo un contenedor de MySQL en CI o Testcontainers, porque el dialecto es justamente lo que estás probando.
+La excepción es cuando no usás ORM y escribís las queries a mano en un dialecto específico de SQL, por performance por ejemplo. Ahí sí querés una base de datos de verdad, tipo un contenedor de MySQL en CI o Testcontainers, porque el dialecto es justamente lo que estás probando.
 
 ### 2.2 Estrategia de testing automatizado
 
@@ -213,7 +213,7 @@ La validación en el borde es lo que evita que un body raro llegue al caso de us
 
 SOA es la idea de armar el sistema con servicios grandes que se comunican por un bus (ESB), muchas veces con una base de datos compartida y governance centralizado. Microservicios es la versión más chica y descentralizada: cada servicio es dueño de un dominio, se deploya solo y expone un contrato; la comunicación es HTTP o mensajería, sin bus en el medio.
 
-La diferencia que más duele es la base de datos. Si dos servicios comparten tablas, cualquier cambio de esquema rompe al otro y no podés deployar uno sin el otro: eso es un monolito distribuido con más pasos. Microservicios de verdad implican una base por servicio, y aceptar duplicación de datos y consistencia eventual.
+La diferencia que más duele es la base de datos. Si dos servicios comparten tablas, cualquier cambio de esquema rompe al otro y no podés deployar uno sin el otro: eso es un monolito distribuido con más pasos. Microservicios de verdad implican una base de datos por servicio, y aceptar duplicación de datos y consistencia eventual.
 
 El costo es operativo. Aunque cada servicio sea chico, ahora tenés N deploys, tracing distribuido, versionado de contratos y latencia de red entre cosas que antes eran una llamada en memoria. Por eso un monolito modular bien separado, como este repo, suele ser el punto de partida correcto: separás en servicios cuando el dominio o el equipo lo piden, no antes.
 
@@ -248,7 +248,7 @@ sequenceDiagram
     end
 ```
 
-La parte que se olvida es la base. Mientras dura el switch, las dos versiones corren contra la misma base, así que los cambios de esquema tienen que ser compatibles con las dos: agregás columnas, deployás el código que las usa, y recién después borrás las viejas. Si el cambio no es compatible, blue/green no te salva.
+La parte que se olvida es la base de datos. Mientras dura el switch, las dos versiones corren contra la misma base de datos, así que los cambios de esquema tienen que ser compatibles con las dos: agregás columnas, deployás el código que las usa, y recién después borrás las viejas. Si el cambio no es compatible, blue/green no te salva.
 
 Canary es la variante gradual: en vez de mover todo el tráfico, mandás un 5% a la versión nueva y mirás los SLIs; si no se rompe, subís.
 
