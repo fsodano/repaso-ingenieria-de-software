@@ -7,9 +7,8 @@ interface QueryStats {
 }
 
 /**
- * Decorador del cliente de MySQL: no cambia el comportamiento, sólo suma
- * cuántas queries hizo la request y cuánto tardaron. Es la forma de tener
- * tiempos de base sin ensuciar los repositorios con logging.
+ * Envuelve el cliente de MySQL y suma al evento cuántas queries hizo la
+ * request y cuánto tardaron. Los repositorios no saben que esto existe.
  */
 export class InstrumentedMySQLClient implements MySQLClient {
   constructor(private readonly inner: MySQLClient) {}

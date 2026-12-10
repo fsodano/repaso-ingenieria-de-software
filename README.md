@@ -1,5 +1,9 @@
 # Repaso de Ingeniería de Software
 
+Este documento es el repaso que le armo a alguien que entra a un equipo donde el código ya existe y hay que sostenerlo. Los temas están en el orden en que se necesitan: SOLID y Clean Architecture definen qué depende de qué; los tests se vuelven baratos cuando la lógica está separada de la base y de HTTP; los hooks y el pipeline corren esos tests antes de que el bug llegue a prod; y la observabilidad es lo que te queda cuando el problema pasa en producción, donde los tests no llegan.
+
+El ejemplo es un checkout chico en TypeScript, aplicar un cupón a una orden, y todo lo que se explica está en el código de este repo. Al final hay secretos, Docker y despliegue, que es lo que hace falta para que lo anterior funcione fuera de tu máquina.
+
 ## Arquitectura + IA
 
 De esto hablo en [Clase 19 - Arquitectura + IA](https://www.youtube.com/watch?v=RltjVf7PaPA).

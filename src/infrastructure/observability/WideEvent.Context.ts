@@ -8,10 +8,10 @@ import { AsyncLocalStorage } from "node:async_hooks";
 export type WideEventFields = Record<string, unknown>;
 
 /**
- * AsyncLocalStorage es la forma de que todos los que participan de una
- * request accedan al mismo evento sin pasarlo por parámetro de punta a
- * punta. El caso de uso sigue sin saber que existe un logger: el
- * contexto lo abren y lo leen los adaptadores.
+ * Todos los que participan de una request leen y escriben el mismo
+ * evento sin pasarlo como parámetro: lo abre el middleware de Express,
+ * lo completa el controller y el cliente de MySQL, y se escribe al
+ * final. El caso de uso no se entera de nada de esto.
  */
 const storage = new AsyncLocalStorage<WideEventFields>();
 
