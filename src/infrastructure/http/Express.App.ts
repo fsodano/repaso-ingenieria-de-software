@@ -1,6 +1,8 @@
 import express, { Express } from "express";
 import { z } from "zod";
 import { buildCheckoutController } from "../../CompositionRoot";
+import { wideEventMiddleware } from "../observability/WideEvent.Middleware";
+import { InstrumentedMySQLClient } from "../persistence/InstrumentedMySQL.Client";
 import { MySQLClient } from "../persistence/MySQLOrder.Repository";
 import { ApplyCouponRequestSchema } from "./Checkout.HttpSchema";
 import { buildOpenApiDocument } from "./Checkout.OpenApi";
@@ -8,14 +10,15 @@ import { buildOpenApiDocument } from "./Checkout.OpenApi";
 const orderIdParamSchema = z.object({ orderId: z.string().min(1) });
 
 /**
- * El borde HTTP: recibe el request, valida la forma, el controller lo
+ * El adaptador HTTP: recibe el request, valida la forma, el controller lo
  * traduce a DTO y el caso de uso decide. Los links de las respuestas
  * dicen qué se puede hacer después.
  */
 export function buildHttpApp(db: MySQLClient): Express {
-  const controller = buildCheckoutController(db);
+  const controller = buildCheckoutController(new InstrumentedMySQLClient(db));
   const app = express();
 
+  app.use(wideEventMiddleware());
   app.use(express.json());
 
   app.get("/orders/:orderId", async (req, res) => {

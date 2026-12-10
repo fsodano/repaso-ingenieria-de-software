@@ -1,5 +1,9 @@
 # Repaso de Ingeniería de Software
 
+## Arquitectura + IA
+
+De esto hablo en [Clase 19 - Arquitectura + IA](https://www.youtube.com/watch?v=RltjVf7PaPA).
+
 [SOLID principles around you](https://trekhleb.medium.com/solid-principles-around-you-6db2f0e12139) - repasito de SOLID que a mí siempre me sirvió para reforzar el contenido.
 
 [The Clean Architecture](https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html) - un par de cosas:
@@ -33,7 +37,7 @@ Las entidades que son lo que va en el medio, van con unit tests. Acá nada va mo
 
 ## 2. Use Cases
 
-El caso de uso es la capa de la aplicación: orquesta. Pide la orden, pide el cupón, se fija si el cupón aplica, lo aplica y guarda. No sabe si el pedido llegó por HTTP ni si la respuesta va a salir en JSON.
+El caso de uso es la capa que orquesta la aplicación. Pide la orden, pide el cupón, se fija si el cupón aplica, lo aplica y guarda. No sabe si el pedido llegó por HTTP ni si la respuesta va a salir en JSON.
 
 En el repo está partido en dos: `IApplyCouponUseCase` es la interfaz (`IApplyCoupon.UseCase.ts`) y `ApplyCouponUseCase` la clase que la implementa (`ApplyCoupon.UseCase.ts`).
 
@@ -45,7 +49,7 @@ export interface IApplyCouponUseCase {
 
 El `CheckoutController` vive afuera, en la capa verde (Interface Adapters, `src/infrastructure/http/`), y depende de `IApplyCouponUseCase`, no de `ApplyCouponUseCase`. La flecha de la dependencia apunta para adentro, como en la imagen: la capa de afuera puede nombrar a la de adentro, nunca al revés. Si mañana querés otra versión del caso de uso (una que además sume puntos de fidelidad, ponele), la enchufás y el controlador no se entera.
 
-### Gateways: los puertos de entrada y salida de datos
+### Gateways
 
 Adentro de la clase del caso de uso no vas a encontrar un `new MySQLCouponRepository(db)`. Encontrás esto:
 
@@ -62,7 +66,7 @@ La implementación concreta vive en `src/infrastructure/persistence/`, en `MySQL
 
 Un detalle lindo de cómo está armado: cuando el cupón no existe, el caso de uso devuelve `status: "INVALID_COUPON"`. No devuelve 404, no devuelve un string con el mensaje de error. Que un cupón inválido sea 400 lo decide el mapper, del lado de HTTP.
 
-### Presenters: el mismo problema, del lado de la salida
+### Presenters
 
 Ahora la salida. La tentación:
 
@@ -99,7 +103,7 @@ class ApplyCouponUseCase implements IApplyCouponUseCase {
 
 En este repo la salida está resuelta de otra forma, igual de válida: el caso de uso devuelve un `ApplyCouponOutputDTO` y quien decide el status HTTP y los nombres de los campos es `ApplyCouponHttpMapper`, que vive en `src/infrastructure/http/`. Es la misma inversión por otro camino (el caso de uso no conoce HTTP ni JSON), sólo que en vez de inyectarle un presentador devuelve un DTO para que otro lo presente. Con un solo consumidor, el DTO alcanza y tiene menos ceremonia; con dos o tres formatos de salida distintos, el presentador inyectado se paga solo.
 
-### Quién arma todo: el composition root
+### El composition root
 
 Hay un único archivo que nombra las implementaciones concretas, `src/CompositionRoot.ts`:
 
@@ -175,6 +179,21 @@ Para staging y prod: Azure Key Vault. La app se autentica con managed identity (
 
 Dos cosas que se olvidan seguido: la imagen de Docker no lleva secretos adentro, porque cualquiera que tenga la imagen los lee; y el pipeline tampoco los imprime, para eso están los secretos de GitHub Actions o los variable groups de Azure DevOps.
 
+## Shift-left
+
+Shift-left es mover los chequeos lo más cerca posible de donde escribís el código. Un bug que aparece en prod cuesta más que el que aparece al commitear, y bastante más que el que te marca el editor.
+
+La escalera en este repo:
+
+1. `npm run typecheck` y los tests, mientras escribís.
+2. El hook de pre-commit, que corre typecheck, tests y regenera el spec. Si algo falla, el commit no se crea.
+3. El CI en cada push, con los mismos comandos.
+4. Staging y prod, con el E2E y las alertas.
+
+Cómo funciona el hook: git ejecuta `.githooks/pre-commit` antes de crear el commit y aborta si el script sale con error. Que use esa carpeta y no `.git/hooks` lo decide `git config core.hooksPath .githooks`, que corre `npm run hooks`: lo hacés una vez al clonar. El hook se lo puede saltear cualquiera con `git commit --no-verify`, por eso el CI corre lo mismo; el CI no se saltea.
+
+Dos ejemplos concretos de acá: el mapeo de `code` a `couponCode` tiene su test de integración, así que si lo rompés falla en tu máquina y no en el checkout de un usuario. Y si cambiás un schema de zod y no regenerás el spec, el hook te frena el commit.
+
 ## CI/CD
 
 GitHub Actions si el repo está en GitHub, Azure DevOps si ya estás en Azure. Los dos hacen lo mismo: corren pasos en un runner cuando pusheás.
@@ -201,29 +220,21 @@ Los tests te dicen que el código hace lo que pensaste. No te dicen nada de lo q
 
 Sobre logs, [Logging Sucks](https://loggingsucks.com/) explica bien el concepto de *wide event*: una sola línea por request con todo el contexto (usuario, carrito, pago, error) adentro, en vez de veinte `console.log` sueltos que después no podés cruzar.
 
+Acá está implementado con eso. `WideEvent.Middleware.ts` arranca el evento al entrar, el controller le agrega la orden y el cupón, `InstrumentedMySQL.Client.ts` suma cuántas queries fueron y cuánto tardaron, y cuando la respuesta termina se escribe una línea en `logs/observability.ndjson`. El `x-request-id` va en la respuesta, así que buscas ese id y tenés la transacción entera.
+
 Y las alertas, que avisan cuando alguno de esos números se sale de rango: no querés un dashboard que nadie mira, querés que suene el teléfono cuando la tasa de errores del checkout pasa el 5% durante cinco minutos.
 
 La observabilidad va con el ciclo de DevOps, no después: si no instrumentaste desde el principio, en prod no vas a tener qué mirar. Y el pipeline no te cubre: un deploy verde con la app devolviendo 500 también es posible, por eso existen el health check y el E2E post-deploy. El ciclo completo y la parte de DevOps la di en [Clase especial de SDLC & DevOps](https://www.youtube.com/watch?v=kk2AWpKYoT8).
-
-## Arquitectura + IA
-
-Si querés ver cómo lo encaro, lo tengo en [Clase 19 - Arquitectura + IA](https://www.youtube.com/watch?v=RltjVf7PaPA).
 
 ## APIs RESTful y el modelo de madurez de Richardson
 
 El [Richardson Maturity Model](https://martinfowler.com/articles/richardsonMaturityModel.html) lo armó Leonard Richardson y Fowler lo explicó en un post. Descompone REST en tres pasos y sirve para ubicar una API según qué parte de HTTP usa de verdad.
 
-- **Nivel 0: HTTP como transporte.** Un solo endpoint y un solo verbo, normalmente POST, con la operación en el body. Es RPC con HTTP abajo: SOAP, XML-RPC, o un `POST /api` que hace todo. Cuando algo sale mal, el error viene adentro de un 200.
-- **Nivel 1: recursos.** Cada cosa tiene su URI (`/doctors/mjones`, `/slots/1234`), pero seguís mandando todo con POST.
-- **Nivel 2: verbos y códigos.** GET para leer, POST o PUT para modificar, DELETE para borrar, y el status code dice qué pasó: 201 con `Location` cuando creaste algo, 409 cuando otro lo modificó primero. El GET importa porque es seguro: no cambia nada, se puede repetir y cachear.
-- **Nivel 3: hypermedia.** La respuesta trae links con lo que podés hacer después (`cancel`, `addTest`), así el cliente no arma URLs a mano y el server puede cambiar su esquema sin romper a nadie. Es lo que se conoce como HATEOAS.
+- **Nivel 0. HTTP como transporte.** Un solo endpoint y un solo verbo, normalmente POST, con la operación en el body. Es RPC con HTTP abajo: SOAP, XML-RPC, o un `POST /api` que hace todo. Cuando algo sale mal, el error viene adentro de un 200.
+- **Nivel 1. Recursos.** Cada cosa tiene su URI (`/doctors/mjones`, `/slots/1234`), pero seguís mandando todo con POST.
+- **Nivel 2. Verbos y códigos.** GET para leer, POST o PUT para modificar, DELETE para borrar, y el status code dice qué pasó: 201 con `Location` cuando creaste algo, 409 cuando otro lo modificó primero. El GET importa porque es seguro: no cambia nada, se puede repetir y cachear.
+- **Nivel 3. Hypermedia.** La respuesta trae links con lo que podés hacer después (`cancel`, `addTest`), así el cliente no arma URLs a mano y el server puede cambiar su esquema sin romper a nadie. Es lo que se conoce como HATEOAS.
 
 Sobre "RESTful": el modelo no es un examen que se aprueba. Fowler aclara que no es una definición de niveles de REST y que Fielding considera el nivel 3 como condición para llamarla REST. En la práctica, lo que más vas a ver son APIs de nivel 2, y para integrar sistemas muchas veces alcanza.
 
 En este repo las rutas son recursos, y la API llega al nivel 3. `GET /orders/o-1` devuelve la orden con sus totales y un bloque `_links`: `self` siempre, y `applyCoupon` cuando la orden está pendiente. `POST /orders/o-1/coupon` con `{"code": "LAUNCH10"}` aplica el cupón y devuelve los totales con el link de vuelta a la orden. El cliente lee `applyCoupon` del GET en vez de armar la URL a mano, y si mañana esa ruta cambia, no se entera.
-
-### El contrato: OpenAPI
-
-Los schemas están en `Checkout.HttpSchema.ts`, escritos con zod. El mismo schema valida el body en el borde (si falta `code`, la respuesta es 400 antes de llegar al controller) y genera el documento OpenAPI, así el contrato no se desincroniza del código.
-
-`buildOpenApiDocument()` arma el documento con [`@asteasolutions/zod-to-openapi`](https://www.npmjs.com/package/@asteasolutions/zod-to-openapi) y el server lo sirve en `GET /openapi.json`. Como archivo, `npm run openapi` lo escribe en `docs/openapi.json`, y `npm run build` corre el typecheck y después esa generación, así el spec se regenera en cada build. Del spec sacás clientes, documentación y un contrato contra el que testear.

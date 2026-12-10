@@ -6,16 +6,19 @@
   "description": "Ejemplo mínimo de Clean Architecture en TypeScript: dominio, casos de uso, puertos y adaptadores.",
   "scripts": {
     "dev": "tsx src/Main.ts",
-    "build": "npm run typecheck && npm run openapi",
+    "build": "npm run typecheck && npm run openapi && npm run bundle",
+    "bundle": "esbuild src/Main.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/main.js",
     "openapi": "tsx scripts/Generate.OpenApi.ts",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "hooks": "git config core.hooksPath .githooks"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
     "@types/supertest": "^7.2.1",
+    "esbuild": "^0.28.2",
     "supertest": "^7.3.2",
     "tsx": "^4.23.15",
     "typescript": "^5.6.3",
@@ -25,5 +28,8 @@
     "@asteasolutions/zod-to-openapi": "^9.1.0",
     "express": "^5.3.0",
     "zod": "^4.6.7"
+  },
+  "engines": {
+    "node": ">=26"
   }
 }
