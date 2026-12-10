@@ -1,4 +1,8 @@
-export type OrderStatus = "PENDING" | "PAID" | "CANCELLED";
+export enum OrderStatus {
+  PENDING = "PENDING",
+  PAID = "PAID",
+  CANCELLED = "CANCELLED",
+}
 
 export interface OrderItemProps {
   productId: string;
@@ -79,7 +83,7 @@ export class Order {
       id: params.id,
       customerId: params.customerId,
       items: params.items,
-      status: "PENDING",
+      status: OrderStatus.PENDING,
       currency: params.currency ?? "USD",
       appliedCouponCode: null,
       discountAmount: 0,
@@ -117,7 +121,7 @@ export class Order {
   }
 
   applyCoupon(code: string, percentOff: number): void {
-    if (this._status !== "PENDING") {
+    if (this._status !== OrderStatus.PENDING) {
       throw new Error(`Cannot apply coupon to an order with status "${this._status}".`);
     }
 

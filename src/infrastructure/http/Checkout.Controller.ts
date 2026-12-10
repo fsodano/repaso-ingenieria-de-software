@@ -34,10 +34,8 @@ export class CheckoutController {
     );
 
     /**
-     * El contexto de negocio lo agrega la capa de afuera, no el caso de
-     * uso: acá sabés qué orden, qué cupón y qué pasó con el descuento.
-     * Eso es lo que después te deja preguntar "dame los rechazos de
-     * cupón de la última hora" sin grep.
+     * Acá agregás la orden, el cupón y qué pasó con el descuento. Esos
+     * campos son los que después te dejan filtrar por estado.
      */
     this.enrichWideEvent({
       order_id: orderId,

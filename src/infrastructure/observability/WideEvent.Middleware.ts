@@ -7,14 +7,12 @@ import {
 import { writeWideEvent } from "./WideEvent.Log";
 
 /**
- * Un solo evento por request, escrito al final, con todo el contexto
- * adentro. En vez de diez console.log sueltos que después no podés
- * cruzar, tenés una línea con request_id, status, duración, la orden,
- * el cupón y lo que tardó la base.
+ * Un solo evento por request, escrito al final, con request_id, status,
+ * duración, la orden, el cupón y lo que tardó la base.
  *
- * El orden importa: los campos que ya conocés se cargan al principio y
- * el resto se va agregando (controller, repositorio) sobre el mismo
- * objeto. Cuando `finish` dispara, se escribe una única línea.
+ * Los campos que ya conocés se cargan al principio y el resto se va
+ * agregando sobre el mismo objeto (controller, repositorio). Cuando
+ * `finish` dispara, se escribe una única línea.
  */
 export function wideEventMiddleware() {
   return (req: Request, res: Response, next: NextFunction): void => {

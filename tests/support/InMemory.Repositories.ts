@@ -5,7 +5,7 @@ import { Order } from "../../src/domain/Order";
 
 /**
  * Dobles de prueba en memoria: implementan los mismos puertos que MySQL
- * pero guardan en un Map. El caso de uso no nota la diferencia.
+ * y guardan en un Map.
  */
 export class InMemoryOrderRepository implements IOrderRepository {
   private readonly orders = new Map<string, Order>();

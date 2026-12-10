@@ -1,8 +1,8 @@
 import { MySQLClient } from "./MySQLOrder.Repository";
 
 /**
- * Cliente MySQL de mentira, sólo para levantar el ejemplo sin una base.
- * Entiende las cuatro queries que hacen los repositorios y nada más.
+ * Cliente MySQL de mentira para levantar el ejemplo sin una base.
+ * Entiende las cuatro queries que hacen los repositorios.
  * En un proyecto real acá va el driver (mysql2, pg, el que uses).
  */
 export interface DemoDatabase {

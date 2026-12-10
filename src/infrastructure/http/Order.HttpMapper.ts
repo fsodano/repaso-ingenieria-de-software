@@ -1,4 +1,4 @@
-import { Order } from "../../domain/Order";
+import { Order, OrderStatus } from "../../domain/Order";
 import { OrderHttpBody, OrderNotFoundBody } from "./Checkout.HttpSchema";
 
 export type OrderHttpResponse =
@@ -36,7 +36,7 @@ export class OrderHttpMapper {
         })),
         _links: {
           self: { href: `/orders/${order.id}` },
-          ...(order.status === "PENDING"
+          ...(order.status === OrderStatus.PENDING
             ? { applyCoupon: { href: `/orders/${order.id}/coupon` } }
             : {}),
         },

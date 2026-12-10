@@ -6,8 +6,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
-# 2. Empaquetado. Acá no se chequea nada: el typecheck vive en el hook de
-# pre-commit y en el CI. Este stage sólo produce dist/main.js.
+# 2. Empaquetado.
 FROM node:26-alpine AS build
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
@@ -15,14 +14,14 @@ COPY package.json package-lock.json tsconfig.json ./
 COPY src ./src
 RUN npm run bundle
 
-# 3. Sólo dependencias de producción, sin devDependencies ni caché.
+# 3. Dependencias de producción.
 FROM node:26-alpine AS prod-deps
 WORKDIR /app
 ENV NODE_ENV=production
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
-# 4. Imagen final: el bundle, las dependencias de producción y nada más.
+# 4. Imagen final.
 FROM node:26-alpine AS runtime
 ENV NODE_ENV=production \
     PORT=3000

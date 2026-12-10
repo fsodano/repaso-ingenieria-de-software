@@ -12,7 +12,7 @@ const orderIdParamSchema = z.object({ orderId: z.string().min(1) });
 /**
  * El adaptador HTTP: recibe el request, valida la forma, el controller lo
  * traduce a DTO y el caso de uso decide. Los links de las respuestas
- * dicen qué se puede hacer después.
+ * (HATEOAS) dicen qué se puede hacer después.
  */
 export function buildHttpApp(db: MySQLClient): Express {
   const controller = buildCheckoutController(new InstrumentedMySQLClient(db));

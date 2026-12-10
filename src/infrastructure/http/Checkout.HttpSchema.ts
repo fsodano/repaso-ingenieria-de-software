@@ -1,4 +1,5 @@
 import { extendZodWithOpenApi } from "@asteasolutions/zod-to-openapi";
+import { OrderStatus } from "../../domain/Order";
 import { z } from "zod";
 
 extendZodWithOpenApi(z);
@@ -31,7 +32,7 @@ export const OrderLinksSchema = z
 export const OrderHttpSchema = z
   .object({
     orderId: z.string(),
-    status: z.enum(["PENDING", "PAID", "CANCELLED"]),
+    status: z.enum(OrderStatus),
     currency: z.string(),
     subtotal: z.number(),
     discountAmount: z.number(),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Order, OrderItem } from "../../src/domain/Order";
+import { Order, OrderItem, OrderStatus } from "../../src/domain/Order";
 
 function createSampleItem(overrides: Partial<ConstructorParameters<typeof OrderItem>[0]> = {}) {
   return new OrderItem({
@@ -69,7 +69,7 @@ describe("Order", () => {
       id: "o-1",
       customerId: "c-1",
       items: [createSampleItem()],
-      status: "PAID",
+      status: OrderStatus.PAID,
       currency: "USD",
       appliedCouponCode: null,
       discountAmount: 0,
@@ -86,7 +86,7 @@ describe("Order", () => {
       id: "o-1",
       customerId: "c-1",
       items: [createSampleItem({ unitPrice: 50, quantity: 1 })],
-      status: "PENDING",
+      status: OrderStatus.PENDING,
       currency: "USD",
       appliedCouponCode: "PROMO",
       discountAmount: 999,
@@ -102,7 +102,7 @@ describe("Order", () => {
       id: "o-9",
       customerId: "c-1",
       items: [createSampleItem()],
-      status: "PAID",
+      status: OrderStatus.PAID,
       currency: "ARS",
       appliedCouponCode: "LAUNCH10",
       discountAmount: 20,

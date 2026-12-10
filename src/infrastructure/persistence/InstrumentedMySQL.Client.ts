@@ -8,7 +8,7 @@ interface QueryStats {
 
 /**
  * Envuelve el cliente de MySQL y suma al evento cuántas queries hizo la
- * request y cuánto tardaron. Los repositorios no saben que esto existe.
+ * request y cuánto tardaron.
  */
 export class InstrumentedMySQLClient implements MySQLClient {
   constructor(private readonly inner: MySQLClient) {}

@@ -11,7 +11,7 @@ export type WideEventFields = Record<string, unknown>;
  * Todos los que participan de una request leen y escriben el mismo
  * evento sin pasarlo como parámetro: lo abre el middleware de Express,
  * lo completa el controller y el cliente de MySQL, y se escribe al
- * final. El caso de uso no se entera de nada de esto.
+ * final.
  */
 const storage = new AsyncLocalStorage<WideEventFields>();
 
